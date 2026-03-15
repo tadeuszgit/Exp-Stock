@@ -2,30 +2,58 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import yfinance as yf
-import matplotlib.pyplot as plt
 
-dane = yf.download("AAPL", start="2020-01-01", end="2025-01-01", interval="1d")
+dane = yf.download("AAPL", start="2010-01-01", end="2025-11-01", interval="1d")
 dane = pd.DataFrame(dane)
 dane.columns = dane.columns.droplevel(1)
 
 dane['log_return'] = np.log(dane['Close']).diff().shift(-1).fillna(0)
 dane['cum_return'] = dane['log_return'].shift(1).cumsum()
-print(dane.head())
+print(dane)
+
+def Predict(data, period):
+    LAMBDA = 1000
+    dane = []
+    for i in range(100):
+        dane.append(np.array(data['log_return'].shift(-i - 1).fillna(0)))
+    for i in range(period):
+        dane.append(np.array(data['log_return'].shift(i).fillna(0)))
+    dane = np.array(dane).T
+    dane = np.hstack((np.ones((dane.shape[0], 1)), dane))
+    mat = dane[:-360, :-period].T @ dane[:-360, :]
+    A = mat[:,:-period]
+    A += LAMBDA * np.eye(A.shape[0]) * dane[:-360, :-period].std(axis=0, keepdims=True) ** 2
+    b = mat[:, -period:]
+    x = np.linalg.solve(A, b)
+    lol = dane[:, :-period] @ x
+    print(lol)
+    for i in range(period):
+        data[f'pre_{i+1}'] = lol[:, -period+i]
+
+def Flow_Chart(data, period, treshold):
+    Predict(data, period)
+    data['signal'] = np.nan
+    data['wins'] = data.filter(like='pre_').mean(axis=1)
+    data.loc[data['wins'] > treshold, 'signal'] = 1
+    data.loc[data['wins'] < treshold, 'signal'] = 0
+
 def Donchian_Channel(data, period):
     data['highest'] = data['Close'].rolling(period).max().shift(1)
     data['lowest'] = data['Close'].rolling(period).min().shift(1)
     data['signal'] = np.nan
     data.loc[data['Close'] > data['highest'], 'signal'] = 1
     data.loc[data['Close'] < data['lowest'], 'signal'] = 0
-    data['signal'] = data['signal'].ffill()
+    data['signal'] = data['signal'].ffill().fillna(0)
 
 def signal_returns(data, fee=0.001):
-    data['strategy_returns'] = data['log_return'] * data['signal'].shift(1)
+    data['strategy_returns'] = data['log_return'] * data['signal']
     position_changes = data['signal'].diff().abs()
     data['strategy_returns'] -= position_changes * fee
     data['equity_curve'] = data['strategy_returns'].cumsum()
-    if data['strategy_returns'].sum() > 2.7:
+    if data['strategy_returns'].sum() is not None:
         plt.plot(data['equity_curve'] - data['cum_return'])
+        plt.plot(data['equity_curve'])
+        plt.plot(data['cum_return'])
         return True
 
 def performance_metrics(data):
@@ -90,11 +118,16 @@ def performance_metrics(data):
         'Consecutive_Losses': int(Consecutive_Losses),
         'Trades': int(len(Trade_Returns))
     }
-for period in range(2,100):
-    Donchian_Channel(dane, period=period)
-    signal_returns(dane)
-    metrics = performance_metrics(dane)
-    metrics['Period'] = period
-    print(metrics)
-print(dane['log_return'].sum())
+#for period in range(2,100):
+#    Donchian_Channel(dane, period=period)
+#    if signal_returns(dane):
+#        metrics = performance_metrics(dane)
+#        metrics['Period'] = period
+#        print(metrics)
+#print(dane['log_return'].sum())
+Flow_Chart(dane, period=20, treshold=0.00)
+print(dane)
+signal_returns(dane)
+metrics = performance_metrics(dane)
+print(metrics)
 plt.show()
