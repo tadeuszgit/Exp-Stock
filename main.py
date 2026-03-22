@@ -3,6 +3,17 @@ import numpy as np
 import matplotlib.pyplot as plt
 import yfinance as yf
 
+dane = pd.read_csv("stocks_15m//AAPL//FULL.csv")
+dane = dane.set_index("Datetime")
+dane['log_price'] = np.log(dane['Close'])
+dane['log_price'] = dane['log_price'] - dane['log_price'].iloc[0]
+dane['log_return'] = dane['log_price'].diff().shift(-1).fillna(0)
+dane['cum_return'] = dane['log_return'].abs().shift(1).cumsum()
+plt.plot(dane['log_price'])
+plt.plot(dane['cum_return'])
+
+plt.show()
+dsdfd
 dane = yf.download("AAPL", start="2010-01-01", end="2025-11-01", interval="1d")
 dane = pd.DataFrame(dane)
 dane.columns = dane.columns.droplevel(1)

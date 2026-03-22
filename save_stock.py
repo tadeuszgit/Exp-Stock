@@ -2,11 +2,10 @@ import pandas as pd
 import os
 import yfinance as yf
 from datetime import datetime, timedelta
-
 tickers = ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "NVDA", "GC=F"]
-def update_daily():
-    today = datetime.now().strftime("%Y-%m-%d")
-    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+def update_daily(k = 0):
+    today = (datetime.now() + timedelta(days=-k)).strftime("%Y-%m-%d")
+    tomorrow = (datetime.now() + timedelta(days=-k+1)).strftime("%Y-%m-%d")
     #print(today, tomorrow)
     datas = [yf.download(ticker, start=today, end=tomorrow, interval="15m") for ticker in tickers]
     for i in range(len(datas)):
